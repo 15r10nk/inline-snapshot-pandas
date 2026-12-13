@@ -201,7 +201,7 @@ from pandas import DataFrame, Index
 
 def test_frames():
     frame = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
-    assert_frame_equal(frame)
+    assert_frame_equal(left=frame)
     assert_frame_equal(frame, ...)
 """
     ).run_inline(
@@ -215,7 +215,7 @@ from pandas import DataFrame, Index
 def test_frames():
     frame = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
     assert_frame_equal(
-        frame, desired=DataFrame([{"value": 1}], index=Index(["a"], name="row"))
+        left=frame, right=DataFrame([{"value": 1}], index=Index(["a"], name="row"))
     )
     assert_frame_equal(frame, DataFrame([{"value": 1}], index=Index(["a"], name="row")))
 """
@@ -235,7 +235,7 @@ from pandas import DataFrame, Index
 def test_frames():
     frame = DataFrame({"value": [2]}, index=Index(["a"], name="row"))
     assert_frame_equal(
-        frame, desired=DataFrame([{"value": 2}], index=Index(["a"], name="row"))
+        left=frame, right=DataFrame([{"value": 2}], index=Index(["a"], name="row"))
     )
     assert_frame_equal(frame, DataFrame([{"value": 2}], index=Index(["a"], name="row")))
 """

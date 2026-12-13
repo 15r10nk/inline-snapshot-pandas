@@ -38,14 +38,14 @@ def _make_assert_equal(assert_equal, expected_type, *, implicit):
     if implicit:
 
         @wraps(assert_equal)
-        def implicit_assert_equal(actual, desired=..., *args, **kwargs):
-            if isinstance(desired, expected_type):
-                desired = ExpectedPandasValue(desired)
-            if desired is ... or isinstance(desired, ExpectedPandasValue):
-                desired = snapshot_arg(desired)
-            if isinstance(desired, ExpectedPandasValue):
-                desired = desired.value
-            compare(actual, desired, args, kwargs)
+        def implicit_assert_equal(left, right=..., *args, **kwargs):
+            if isinstance(right, expected_type):
+                right = ExpectedPandasValue(right)
+            if right is ... or isinstance(right, ExpectedPandasValue):
+                right = snapshot_arg(right)
+            if isinstance(right, ExpectedPandasValue):
+                right = right.value
+            compare(left, right, args, kwargs)
 
         return implicit_assert_equal
 
