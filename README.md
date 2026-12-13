@@ -26,7 +26,8 @@ pip install inline-snapshot-pandas
 Pass `snapshot()` as the expected value to record it.
 
 ```python
-from inline_snapshot_pandas.explicit import assert_frame_equal, snapshot
+from inline_snapshot import snapshot
+from inline_snapshot_pandas.explicit import assert_frame_equal
 from pandas import DataFrame
 
 
