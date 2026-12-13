@@ -9,3 +9,8 @@
 
 - Updated the repository template and split the plugin implementation into
   focused internal modules.
+
+### Fixed
+
+- Reused existing Pandas imports, including aliases like `pd`, when generating
+  or updating snapshots.

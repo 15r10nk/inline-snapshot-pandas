@@ -2,7 +2,7 @@ from typing import Callable
 
 import pandas
 from inline_snapshot import is_snapshot
-from inline_snapshot.plugin import ImportFrom, customize
+from inline_snapshot.plugin import customize
 
 
 class ExpectedPandasValue:
@@ -38,22 +38,23 @@ class PandasValue:
 
 def _index_call(index, builder):
     if isinstance(index, pandas.MultiIndex):
-        constructor = builder.create_code(
-            "MultiIndex.from_tuples", imports=[ImportFrom("pandas", "MultiIndex")]
-        )
+        constructor = builder.create_import_reference("pandas", "MultiIndex")
         return builder.create_call(
-            constructor, [index.to_list()], {"names": list(index.names)}
+            constructor,
+            kwargs={
+                "levels": [level.to_list() for level in index.levels],
+                "codes": [codes.tolist() for codes in index.codes],
+                "names": list(index.names),
+            },
         )
 
     if isinstance(index, pandas.RangeIndex):
-        constructor = builder.create_code(
-            "RangeIndex", imports=[ImportFrom("pandas", "RangeIndex")]
-        )
+        constructor = builder.create_import_reference("pandas", "RangeIndex")
         return builder.create_call(
             constructor, [index.start, index.stop, index.step], {"name": index.name}
         )
 
-    constructor = builder.create_code("Index", imports=[ImportFrom("pandas", "Index")])
+    constructor = builder.create_import_reference("pandas", "Index")
     kwargs = {} if index.name is None else {"name": index.name}
     return builder.create_call(constructor, [index.to_list()], kwargs)
 
@@ -84,9 +85,7 @@ def customize_pandas(value, builder):
         return None
 
     constructor_name = type(value.value).__name__
-    constructor = builder.create_code(
-        constructor_name, imports=[ImportFrom("pandas", constructor_name)]
-    )
+    constructor = builder.create_import_reference("pandas", constructor_name)
     return builder.create_call(constructor, [representation], kwargs)
 
 

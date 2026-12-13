@@ -4,7 +4,7 @@ import sys
 
 import pandas
 import pytest
-from inline_snapshot import snapshot
+from inline_snapshot import Is, snapshot
 from inline_snapshot.testing import Example
 from pandas import DataFrame, Index, Series
 
@@ -379,22 +379,47 @@ def test_assert_equal():
 
 
 @requires_snapshot_updates
+@pytest.mark.parametrize(
+    ("pandas_import", "constructor"),
+    [
+        ("import pandas as pd", "pd.DataFrame"),
+        ("from pandas import DataFrame as DF", "DF"),
+    ],
+)
+def test_fix_snapshot_reuses_the_pandas_import(pandas_import, constructor):
+    source = f"""\
+{pandas_import}
+from inline_snapshot_pandas.explicit import assert_frame_equal, snapshot
+
+
+def test_frame():
+    frame = {constructor}({{"score": [5]}})
+    assert_frame_equal(frame, snapshot({constructor}([{{"score": 4}}])))
+"""
+    expected = source.replace('"score": 4', '"score": 5')
+    Example(source).run_inline(
+        ["--inline-snapshot=fix"],
+        changed_files=Is({"tests/test_something.py": expected}),
+    ).run_inline()
+
+
+@requires_snapshot_updates
 def test_create_inline_snapshots_for_pandas_values():
     Example(
         """\
 from inline_snapshot import snapshot
 from inline_snapshot_pandas import assert_frame_equal, assert_index_equal, assert_series_equal
-from pandas import DataFrame, Index, MultiIndex, RangeIndex, Series
+import pandas as pd
 
 
 def test_pandas_values():
-    assert_series_equal(Series({"a": 1}), snapshot())
-    assert_index_equal(Index(["a"]), snapshot())
-    named = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
-    ranged = DataFrame({"value": [1]}, index=RangeIndex(2, 4, 2, name="row"))
-    multi = DataFrame(
+    assert_series_equal(pd.Series({"a": 1}), snapshot())
+    assert_index_equal(pd.Index(["a"]), snapshot())
+    named = pd.DataFrame({"value": [1]}, index=pd.Index(["a"], name="row"))
+    ranged = pd.DataFrame({"value": [1]}, index=pd.RangeIndex(2, 4, 2, name="row"))
+    multi = pd.DataFrame(
         {"value": [1]},
-        index=MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
+        index=pd.MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
     )
     assert_frame_equal(named, snapshot())
     assert_frame_equal(ranged, snapshot())
@@ -409,26 +434,28 @@ def test_pandas_values():
                 "tests/test_something.py": """\
 from inline_snapshot import snapshot
 from inline_snapshot_pandas import assert_frame_equal, assert_index_equal, assert_series_equal
-from pandas import DataFrame, Index, MultiIndex, RangeIndex, Series
+import pandas as pd
 
 
 def test_pandas_values():
-    assert_series_equal(Series({"a": 1}), snapshot(Series({"a": 1})))
-    assert_index_equal(Index(["a"]), snapshot(Index(["a"])))
-    named = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
-    ranged = DataFrame({"value": [1]}, index=RangeIndex(2, 4, 2, name="row"))
-    multi = DataFrame(
+    assert_series_equal(pd.Series({"a": 1}), snapshot(pd.Series({"a": 1})))
+    assert_index_equal(pd.Index(["a"]), snapshot(pd.Index(["a"])))
+    named = pd.DataFrame({"value": [1]}, index=pd.Index(["a"], name="row"))
+    ranged = pd.DataFrame({"value": [1]}, index=pd.RangeIndex(2, 4, 2, name="row"))
+    multi = pd.DataFrame(
         {"value": [1]},
-        index=MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
+        index=pd.MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
     )
-    assert_frame_equal(named, snapshot(DataFrame([{"value": 1}], index=Index(["a"], name="row"))))
-    assert_frame_equal(ranged, snapshot(DataFrame([{"value": 1}], index=RangeIndex(2, 4, 2, name="row"))))
-    assert_frame_equal(multi, snapshot(DataFrame(
+    assert_frame_equal(named, snapshot(pd.DataFrame([{"value": 1}], index=pd.Index(["a"], name="row"))))
+    assert_frame_equal(ranged, snapshot(pd.DataFrame([{"value": 1}], index=pd.RangeIndex(2, 4, 2, name="row"))))
+    assert_frame_equal(multi, snapshot(pd.DataFrame(
     [{"value": 1}],
-    index=MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
+    index=pd.MultiIndex(
+        levels=[["a"], ["b"]], codes=[[0], [0]], names=["first", "second"]
+    ),
 )))
-    assert_index_equal(ranged.index, snapshot(RangeIndex(2, 4, 2, name="row")))
-    assert_index_equal(multi.index, snapshot(MultiIndex.from_tuples([("a", "b")], names=["first", "second"])))
+    assert_index_equal(ranged.index, snapshot(pd.RangeIndex(2, 4, 2, name="row")))
+    assert_index_equal(multi.index, snapshot(pd.MultiIndex(levels=[["a"], ["b"]], codes=[[0], [0]], names=["first", "second"])))
 """
             }
         ),
