@@ -15,11 +15,8 @@ Pandas integration for [inline-snapshot](https://github.com/15r10nk/inline-snaps
 
 ## Installation
 
-This project is currently available to sponsors through the private insiders
-repository:
-
 ```bash
-pip install git+ssh://git@github.com/15r10nk-insiders/inline-snapshot-pandas.git@insiders
+pip install inline-snapshot-pandas
 ```
 
 ## Usage
