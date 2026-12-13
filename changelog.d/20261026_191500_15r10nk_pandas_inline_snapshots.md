@@ -1,7 +1,9 @@
 ### Added
 
-- Integrated the Pandas assertion helpers with inline snapshots using
-  `snapshot_arg`.
+- Added `inline_snapshot_pandas.implicit` for Pandas assertions that manage the
+  expected value with `snapshot_arg`.
+- Added `inline_snapshot_pandas.explicit` for assertions with `snapshot()`.
+  The existing top-level imports continue to use this API.
 
 ### Changed
 

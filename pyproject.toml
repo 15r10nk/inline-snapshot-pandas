@@ -40,10 +40,9 @@ dependencies = [
   "numpy>=1.23.2; python_version < '3.12'",
   "numpy>=1.26.0; python_version >= '3.12' and python_version < '3.13'",
   "numpy>=2.1.0; python_version >= '3.13' and python_version < '3.14'",
-  "numpy>=2.3.0; python_version >= '3.14' and python_version < '3.15'",
+  "numpy>=2.3.3; python_version >= '3.14' and python_version < '3.15'",
   "numpy>=2.5.4; python_version >= '3.15'",
-  "pandas>=1.5.3; python_version < '3.12'",
-  "pandas>=2.1.1; python_version >= '3.12' and python_version < '3.13'",
+  "pandas>=2.2.2; python_version < '3.13'",
   "pandas>=2.2.3; python_version >= '3.13' and python_version < '3.14'",
   "pandas>=2.3.3; python_version >= '3.14' and python_version < '3.15'",
   "pandas>=3.1.0; python_version >= '3.15'",
@@ -80,7 +79,7 @@ inline_snapshot_pandas = ["src/inline_snapshot_pandas", "*/inline-snapshot-panda
 tests = ["tests", "*/inline-snapshot-pandas/tests"]
 
 [tool.coverage.report]
-exclude_lines = ["pragma: no cover", "assert False", "raise NotImplemented", "\\.\\.\\."]
+exclude_lines = ["pragma: no cover", "assert False", "raise NotImplemented", "^\\s*\\.\\.\\.\\s*$"]
 
 [tool.coverage.run]
 branch = true
@@ -123,9 +122,6 @@ scripts.test = [
   "coverage html",
   "coverage report --fail-under 100",
 ]
-
-[tool.hatch.version]
-path = "src/inline_snapshot_pandas/__init__.py"
 
 [tool.isort]
 profile = "black"

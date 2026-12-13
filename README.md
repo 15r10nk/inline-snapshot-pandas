@@ -24,11 +24,12 @@ pip install git+ssh://git@github.com/15r10nk-insiders/inline-snapshot-pandas.git
 
 ## Usage
 
-The package provides snapshot-aware versions of Pandas' equality assertions:
+### Explicit snapshots
+
+Pass `snapshot()` as the expected value to record it.
 
 ```python
-from inline_snapshot import snapshot
-from inline_snapshot_pandas import assert_frame_equal
+from inline_snapshot_pandas.explicit import assert_frame_equal, snapshot
 from pandas import DataFrame
 
 
@@ -42,12 +43,31 @@ Create the missing inline snapshot with:
 pytest --inline-snapshot=create
 ```
 
-The available helpers are `assert_frame_equal`, `assert_series_equal`, and
-`assert_index_equal`. Alternatively, call `setup()` from `conftest.py` to patch
-the corresponding functions in `pandas.testing`:
+The existing imports from `inline_snapshot_pandas` use this API.
+
+### Implicit snapshots
+
+Import from `inline_snapshot_pandas.implicit` to let inline-snapshot manage the
+expected argument. Omit it or pass `...` to create the snapshot.
 
 ```python
-from inline_snapshot_pandas import setup
+from inline_snapshot_pandas.implicit import assert_frame_equal
+from pandas import DataFrame
+
+
+def test_frame():
+    assert_frame_equal(DataFrame({"score": [5, 6]}))
+```
+
+Use the explicit API for computed expectations with side effects. Inline-snapshot
+can evaluate expressions again when it manages the expected argument.
+
+Both modules provide `assert_frame_equal`, `assert_series_equal`, and
+`assert_index_equal`. Call `setup()` from your chosen module in `conftest.py`
+to make the corresponding functions in `pandas.testing` use that API.
+
+```python
+from inline_snapshot_pandas.explicit import setup
 
 setup()
 ```

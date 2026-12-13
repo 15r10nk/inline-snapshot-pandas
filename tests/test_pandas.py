@@ -12,8 +12,11 @@ from inline_snapshot_pandas import (
     assert_frame_equal,
     assert_index_equal,
     assert_series_equal,
+    explicit,
+    implicit,
     setup,
 )
+from inline_snapshot_pandas import snapshot as pandas_snapshot
 from inline_snapshot_pandas._pandas import PandasValue, customize_pandas
 
 requires_snapshot_updates = pytest.mark.skipif(
@@ -68,13 +71,13 @@ def test_assert_equal_twice():
 
 
 def test_pandas_value_defers_different_types():
-    value = PandasValue(DataFrame({"value": [1]}), lambda left, right: True)
+    value = PandasValue(DataFrame({"value": [1]}), lambda left, right: True, DataFrame)
 
     assert value.__eq__(Series([1])) is NotImplemented
 
 
 def test_customization_ignores_unsupported_values():
-    value = PandasValue(None, lambda left, right: True)
+    value = PandasValue(None, lambda left, right: True, DataFrame)
 
     assert customize_pandas(value, None) is None
 
@@ -84,16 +87,160 @@ def test_assert_equal_rejects_different_types():
         assert_frame_equal(DataFrame({"value": [1]}), Series([1]))
 
 
-def test_setup_functions(monkeypatch):
+def test_explicit_imports_remain_compatible():
+    assert pandas_snapshot is explicit.snapshot is snapshot
+    assert assert_frame_equal is explicit.assert_frame_equal
+    assert assert_series_equal is explicit.assert_series_equal
+    assert assert_index_equal is explicit.assert_index_equal
+    assert setup is explicit.setup
+
+    frame = DataFrame({"value": [1]})
+    assert_frame_equal(df=frame, df_snapshot=frame.copy())
+
+
+@pytest.mark.parametrize("api", [explicit, implicit])
+def test_setup_functions(monkeypatch, api):
     monkeypatch.setattr(pandas.testing, "assert_frame_equal", None)
     monkeypatch.setattr(pandas.testing, "assert_series_equal", None)
     monkeypatch.setattr(pandas.testing, "assert_index_equal", None)
 
-    setup()
+    api.setup()
 
-    assert pandas.testing.assert_frame_equal is assert_frame_equal
-    assert pandas.testing.assert_series_equal is assert_series_equal
-    assert pandas.testing.assert_index_equal is assert_index_equal
+    assert pandas.testing.assert_frame_equal is api.assert_frame_equal
+    assert pandas.testing.assert_series_equal is api.assert_series_equal
+    assert pandas.testing.assert_index_equal is api.assert_index_equal
+
+
+@requires_snapshot_updates
+def test_explicit_uses_the_evaluated_expected_argument():
+    Example(
+        """\
+import pytest
+from inline_snapshot_pandas import assert_frame_equal
+from pandas import DataFrame
+
+
+def test_frame():
+    values = iter([1, 2])
+
+    def make_expected():
+        return DataFrame({"value": [next(values)]})
+
+    with pytest.raises(AssertionError, match="values are different"):
+        assert_frame_equal(DataFrame({"value": [2]}), make_expected())
+    assert next(values) == 2
+"""
+    ).run_inline()
+
+
+@requires_snapshot_updates
+def test_implicit_preserves_pandas_operand_order():
+    Example(
+        """\
+import pytest
+from inline_snapshot_pandas.implicit import assert_series_equal
+from pandas import Series, testing
+
+
+def test_series():
+    actual = Series([2.0])
+    expected = Series([1.0])
+    with pytest.raises(AssertionError) as original:
+        testing.assert_series_equal(actual, expected, rtol=0, atol=0)
+    with pytest.raises(AssertionError) as implicit:
+        assert_series_equal(actual, expected, rtol=0, atol=0)
+    assert str(implicit.value) == str(original.value)
+"""
+    ).run_inline(reported_categories={"fix"})
+
+
+@requires_snapshot_updates
+def test_index_equivalence_and_invalid_options():
+    Example(
+        """\
+import pytest
+from inline_snapshot_pandas.explicit import assert_index_equal, snapshot
+from pandas import CategoricalIndex, Index
+
+
+def test_index():
+    assert_index_equal(
+        CategoricalIndex(["a"]), snapshot(Index(["a"])),
+        exact=False, check_categorical=False,
+    )
+    with pytest.raises(TypeError, match="unexpected keyword argument 'unknown'"):
+        assert_index_equal(Index(["a"]), snapshot(Index(["a"])), unknown=True)
+"""
+    ).run_inline()
+
+
+@requires_snapshot_updates
+def test_snapshot_with_the_wrong_pandas_type():
+    Example(
+        """\
+import pytest
+from inline_snapshot import snapshot
+from inline_snapshot_pandas.implicit import assert_frame_equal
+from pandas import DataFrame, Series
+
+
+def test_frame():
+    with pytest.raises(AssertionError, match="Pandas comparison failed"):
+        assert_frame_equal(DataFrame({"value": [1]}), snapshot(Series([1])))
+"""
+    ).run_inline(reported_categories={"fix"})
+
+
+@requires_snapshot_updates
+def test_implicit_creates_and_fixes_snapshots():
+    created = Example(
+        """\
+from inline_snapshot_pandas.implicit import assert_frame_equal
+from pandas import DataFrame, Index
+
+
+def test_frames():
+    frame = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
+    assert_frame_equal(frame)
+    assert_frame_equal(frame, ...)
+"""
+    ).run_inline(
+        ["--inline-snapshot=create"],
+        changed_files={
+            "tests/test_something.py": """\
+from inline_snapshot_pandas.implicit import assert_frame_equal
+from pandas import DataFrame, Index
+
+
+def test_frames():
+    frame = DataFrame({"value": [1]}, index=Index(["a"], name="row"))
+    assert_frame_equal(
+        frame, desired=DataFrame([{"value": 1}], index=Index(["a"], name="row"))
+    )
+    assert_frame_equal(frame, DataFrame([{"value": 1}], index=Index(["a"], name="row")))
+"""
+        },
+    )
+    created.run_inline().run_inline(
+        ["--inline-snapshot=disable"], reported_categories=set()
+    )
+    created.replace('DataFrame({"value": [1]}', 'DataFrame({"value": [2]}').run_inline(
+        ["--inline-snapshot=fix"],
+        changed_files={
+            "tests/test_something.py": """\
+from inline_snapshot_pandas.implicit import assert_frame_equal
+from pandas import DataFrame, Index
+
+
+def test_frames():
+    frame = DataFrame({"value": [2]}, index=Index(["a"], name="row"))
+    assert_frame_equal(
+        frame, desired=DataFrame([{"value": 2}], index=Index(["a"], name="row"))
+    )
+    assert_frame_equal(frame, DataFrame([{"value": 2}], index=Index(["a"], name="row")))
+"""
+        },
+    ).run_inline()
 
 
 @requires_snapshot_updates
@@ -252,6 +399,8 @@ def test_pandas_values():
     assert_frame_equal(named, snapshot())
     assert_frame_equal(ranged, snapshot())
     assert_frame_equal(multi, snapshot())
+    assert_index_equal(ranged.index, snapshot())
+    assert_index_equal(multi.index, snapshot())
 """
     ).run_inline(
         ["--inline-snapshot=create"],
@@ -278,6 +427,8 @@ def test_pandas_values():
     [{"value": 1}],
     index=MultiIndex.from_tuples([("a", "b")], names=["first", "second"]),
 )))
+    assert_index_equal(ranged.index, snapshot(RangeIndex(2, 4, 2, name="row")))
+    assert_index_equal(multi.index, snapshot(MultiIndex.from_tuples([("a", "b")], names=["first", "second"])))
 """
             }
         ),
